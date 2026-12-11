@@ -23,6 +23,7 @@ export const UI_DELAY_MS = {
   searchDebounce: 350,
   countdownTick: SECOND,
   chatFloat: 1800,
+  cardHoverPreview: 700,
   copyFeedback: 2000,
   reaction: 2800,
   heroSlide: 12000,

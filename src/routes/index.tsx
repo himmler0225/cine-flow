@@ -7,6 +7,7 @@ import { MovieRow } from "@/components/movie/MovieRow";
 import { MovieRowError } from "@/components/movie/MovieRowError";
 import { TopRanking, useTop10 } from "@/components/movie/TopRanking";
 import { useNewMovies, useMoviesByType } from "@/hooks/useMovies";
+import { useRecommendedForYou } from "@/hooks/useRecommendedForYou";
 import { getHomeRows } from "@/constants/movie";
 import { ContinueWatchingRow } from "@/components/movie/ContinueWatchingRow";
 import { t } from "@/lib/i18n";
@@ -42,6 +43,7 @@ function HomePage() {
         <HeroBanner movies={heroItems} />
         <div className="relative z-10 space-y-2 pb-12 md:-mt-16">
           <ContinueWatchingRow />
+          <ForYouRow />
           <MovieRow
             title={t("home.rows.newUpdates")}
             movies={newMovies.data?.items}
@@ -103,6 +105,22 @@ function LazyTypedRow({
       {active ? <TypedRow type={type} titleKey={titleKey} /> : <MovieRow title={title} isLoading />}
     </div>
   );
+}
+
+function ForYouRow() {
+  const { t } = useTranslation();
+
+  const { movies, genreName, isLoading, hasSeed } = useRecommendedForYou();
+
+  if (!hasSeed) return null;
+
+  if (!isLoading && movies.length === 0) return null;
+
+  const title = genreName
+    ? t("home.rows.forYouGenre", { genre: genreName })
+    : t("home.rows.forYouGeneric");
+
+  return <MovieRow title={title} movies={movies} isLoading={isLoading} />;
 }
 
 function TypedRow({ type, titleKey }: { type: string; titleKey: string }) {

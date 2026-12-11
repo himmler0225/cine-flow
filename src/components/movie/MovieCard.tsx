@@ -1,17 +1,24 @@
-import { memo, useCallback, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Heart, Play } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { MovieListItem } from "@/types/movie";
 import { getImageUrl, getImageWebp } from "@/lib/movie/movieImages";
 import { moviesApi } from "@/services/movies";
 import { queryKeys } from "@/constants/queryKeys";
-import { CACHE_TTL } from "@/constants/timing";
+import { CACHE_TTL, UI_DELAY_MS } from "@/constants/timing";
 import { useFavorites } from "@/hooks/useFavorites";
 import { useAuthStore } from "@/store/authStore";
 import { cn } from "@/lib/utils";
 import { qualityBadgeClass, langBadgeClass } from "@/components/movie/MetaBadges";
+import { getYoutubeEmbed } from "@/utils/youtube";
+
+function supportsHoverPreview(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
+
+  return window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+}
 
 interface Props {
   movie: MovieListItem;
@@ -29,6 +36,10 @@ function MovieCardImpl({ movie, className, priority = false }: Props) {
   const queryClient = useQueryClient();
 
   const [imgLoaded, setImgLoaded] = useState(false);
+
+  const [previewActive, setPreviewActive] = useState(false);
+
+  const previewTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isFav = isFavorite(movie.slug);
 
@@ -49,10 +60,44 @@ function MovieCardImpl({ movie, className, priority = false }: Props) {
     });
   }, [queryClient, movie.slug]);
 
+  const { data: detail } = useQuery({
+    queryKey: queryKeys.movies.detail(movie.slug),
+    queryFn: () => moviesApi.getMovieDetail(movie.slug),
+    enabled: previewActive,
+    staleTime: CACHE_TTL.fiveMinutes,
+  });
+
+  const trailerEmbed = detail?.movie.trailer_url ? getYoutubeEmbed(detail.movie.trailer_url) : null;
+
+  const handleMouseEnter = useCallback(() => {
+    prefetchDetail();
+
+    if (!supportsHoverPreview()) return;
+
+    previewTimer.current = setTimeout(() => setPreviewActive(true), UI_DELAY_MS.cardHoverPreview);
+  }, [prefetchDetail]);
+
+  const handleMouseLeave = useCallback(() => {
+    if (previewTimer.current) {
+      clearTimeout(previewTimer.current);
+
+      previewTimer.current = null;
+    }
+
+    setPreviewActive(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (previewTimer.current) clearTimeout(previewTimer.current);
+    };
+  }, []);
+
   return (
     <div
       className={cn("group relative", className)}
-      onMouseEnter={prefetchDetail}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
       onFocus={prefetchDetail}
     >
       <div
@@ -101,6 +146,18 @@ function MovieCardImpl({ movie, className, priority = false }: Props) {
                 }
               }}
             />
+
+            {previewActive && trailerEmbed && (
+              <div className="pointer-events-none absolute inset-0 animate-in fade-in-0 overflow-hidden duration-500">
+                <iframe
+                  src={`${trailerEmbed}?autoplay=1&mute=1&controls=0&modestbranding=1&playsinline=1&loop=1&playlist=${trailerEmbed.split("/").pop()}&rel=0`}
+                  title={t("movie.trailerTitle", { name: movie.name })}
+                  className="h-full w-full object-cover"
+                  allow="autoplay; encrypted-media"
+                  tabIndex={-1}
+                />
+              </div>
+            )}
 
             <div className="absolute left-2 right-2 top-2 flex items-start justify-between gap-1">
               {movie.quality && (

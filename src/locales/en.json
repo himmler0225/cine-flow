@@ -878,7 +878,9 @@
   },
   "home": {
     "rows": {
-      "newUpdates": "Recently Updated"
+      "newUpdates": "Recently Updated",
+      "forYouGenre": "Because you watched {{genre}}",
+      "forYouGeneric": "Recommended for you"
     }
   },
   "legal": {

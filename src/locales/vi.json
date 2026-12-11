@@ -878,7 +878,9 @@
   },
   "home": {
     "rows": {
-      "newUpdates": "Mới Cập Nhật"
+      "newUpdates": "Mới Cập Nhật",
+      "forYouGenre": "Vì bạn đã xem phim {{genre}}",
+      "forYouGeneric": "Dành cho bạn"
     }
   },
   "legal": {
