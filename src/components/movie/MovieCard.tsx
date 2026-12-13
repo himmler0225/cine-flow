@@ -24,9 +24,11 @@ interface Props {
   movie: MovieListItem;
   className?: string;
   priority?: boolean;
+  /** Skip the hover trailer preview, e.g. on the watch page where a video is already playing. */
+  disableHoverPreview?: boolean;
 }
 
-function MovieCardImpl({ movie, className, priority = false }: Props) {
+function MovieCardImpl({ movie, className, priority = false, disableHoverPreview = false }: Props) {
   const { t } = useTranslation();
 
   const { isFavorite, toggleFavorite } = useFavorites();
@@ -63,7 +65,7 @@ function MovieCardImpl({ movie, className, priority = false }: Props) {
   const { data: detail } = useQuery({
     queryKey: queryKeys.movies.detail(movie.slug),
     queryFn: () => moviesApi.getMovieDetail(movie.slug),
-    enabled: previewActive,
+    enabled: previewActive && !disableHoverPreview,
     staleTime: CACHE_TTL.fiveMinutes,
   });
 
@@ -72,10 +74,10 @@ function MovieCardImpl({ movie, className, priority = false }: Props) {
   const handleMouseEnter = useCallback(() => {
     prefetchDetail();
 
-    if (!supportsHoverPreview()) return;
+    if (disableHoverPreview || !supportsHoverPreview()) return;
 
     previewTimer.current = setTimeout(() => setPreviewActive(true), UI_DELAY_MS.cardHoverPreview);
-  }, [prefetchDetail]);
+  }, [prefetchDetail, disableHoverPreview]);
 
   const handleMouseLeave = useCallback(() => {
     if (previewTimer.current) {

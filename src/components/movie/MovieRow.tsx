@@ -16,6 +16,8 @@ interface Props {
     to: string;
     params?: Record<string, string>;
   };
+  /** Skip the hover trailer preview on every card in this row, e.g. on the watch page. */
+  disableHoverPreview?: boolean;
 }
 
 const arrowBtnClass =
@@ -32,7 +34,7 @@ function readScrollEdges(el: HTMLElement) {
   };
 }
 
-export function MovieRow({ title, movies, isLoading, href }: Props) {
+export function MovieRow({ title, movies, isLoading, href, disableHoverPreview }: Props) {
   const { t } = useTranslation();
 
   const ref = useRef<HTMLDivElement>(null);
@@ -165,7 +167,7 @@ export function MovieRow({ title, movies, isLoading, href }: Props) {
               ))
             : movies?.map((m) => (
                 <div key={m.slug} className="w-[140px] flex-none overflow-visible md:w-[180px]">
-                  <MovieCard movie={m} />
+                  <MovieCard movie={m} disableHoverPreview={disableHoverPreview} />
                 </div>
               ))}
         </div>

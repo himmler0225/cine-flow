@@ -315,6 +315,7 @@ function WatchPage() {
           movies={related.data?.items?.filter((m) => m.slug !== slug)}
           isLoading={related.isLoading}
           href={{ to: "/catalog/$slug", params: { slug: relatedType } }}
+          disableHoverPreview
         />
       </div>
 
