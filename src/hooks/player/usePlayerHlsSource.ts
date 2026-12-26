@@ -184,12 +184,11 @@ export function usePlayerHlsSource(
     });
 
     hls.on(Hls.Events.ERROR, (_e, data) => {
-      if (!data.fatal) {
-        if (data.type === Hls.ErrorTypes.NETWORK_ERROR) hls.startLoad();
-        else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
-
-        return;
-      }
+      // hls.js recovers non-fatal errors itself. Seeking into unbuffered media routinely
+      // raises non-fatal bufferStalled/bufferNudgeOnStall/bufferSeekOverHole; calling
+      // recoverMediaError() on those detached the MediaSource and flushed the buffer
+      // mid-seek, so scrubbing stuttered back and forth.
+      if (!data.fatal) return;
 
       console.error("[HLS fatal]", data.type, data.details);
 
