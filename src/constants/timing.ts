@@ -24,6 +24,7 @@ export const UI_DELAY_MS = {
   countdownTick: SECOND,
   chatFloat: 1800,
   cardHoverPreview: 700,
+  seekThrottle: 200,
   copyFeedback: 2000,
   reaction: 2800,
   heroSlide: 12000,

@@ -19,6 +19,7 @@ import { usePlayerResume, usePlayerSeekEvent } from "@/hooks/player/usePlayerRes
 import { usePlayerKeyboard } from "@/hooks/player/usePlayerKeyboard";
 import { createPlayerControls } from "@/hooks/player/usePlayerControls";
 import { DEFAULT_MIDROLL_AD, getActiveAdRange } from "@/lib/hlsAdSkip";
+import { createSeekThrottleState, resetSeekThrottle } from "@/utils/seekThrottle";
 
 export function useVideoPlayer({
   src,
@@ -55,6 +56,8 @@ export function useVideoPlayer({
 
   const seekLockRef = useRef<SeekLock | null>(null);
 
+  const seekThrottleRef = useRef(createSeekThrottleState());
+
   const [preferNative, setPreferNative] = useState(false);
 
   const initialSkip = isPremium && readSkipAdsPreference();
@@ -76,6 +79,8 @@ export function useVideoPlayer({
     pendingSeekRef.current = null;
 
     seekLockRef.current = null;
+
+    resetSeekThrottle(seekThrottleRef.current);
   }, [playableSrc, embedSrc]);
 
   const shouldUseEmbed =
@@ -159,6 +164,7 @@ export function useVideoPlayer({
     state.useEmbed,
     dispatch,
     onNextEpisode,
+    seekThrottleRef,
   );
 
   const controls = createPlayerControls(
@@ -172,6 +178,7 @@ export function useVideoPlayer({
 
       onProgress?.(cur, dur);
     },
+    seekThrottleRef,
   );
 
   const setSkipAds = (updater: boolean | ((prev: boolean) => boolean)) => {

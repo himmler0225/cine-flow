@@ -1,5 +1,8 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import type { MutableRefObject } from "react";
 import type { PlayerUiAction } from "@/hooks/player/playerReducer";
+import { UI_DELAY_MS } from "@/constants/timing";
+import { throttledSeek, type SeekThrottleState } from "@/utils/seekThrottle";
 
 export function usePlayerKeyboard(
   videoRef: React.RefObject<HTMLVideoElement | null>,
@@ -7,7 +10,10 @@ export function usePlayerKeyboard(
   useEmbed: boolean,
   dispatch: React.Dispatch<PlayerUiAction>,
   onNextEpisode?: () => void,
+  seekThrottleRef?: MutableRefObject<SeekThrottleState>,
 ) {
+  const pendingSeekTargetRef = useRef<number | null>(null);
+
   const toggleFullscreen = () => {
     const el = containerRef.current;
 
@@ -45,14 +51,33 @@ export function usePlayerKeyboard(
         e.preventDefault();
 
         toggleFullscreen();
-      } else if (e.key === "ArrowRight") {
+      } else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
         e.preventDefault();
 
-        v.currentTime = Math.min(v.duration || Infinity, v.currentTime + 10);
-      } else if (e.key === "ArrowLeft") {
-        e.preventDefault();
+        const base = pendingSeekTargetRef.current ?? v.currentTime;
 
-        v.currentTime = Math.max(0, v.currentTime - 10);
+        const next =
+          e.key === "ArrowRight"
+            ? Math.min(v.duration || Infinity, base + 10)
+            : Math.max(0, base - 10);
+
+        pendingSeekTargetRef.current = next;
+
+        dispatch({ type: "setProgress", progress: next });
+
+        const commit = () => {
+          const video = videoRef.current;
+
+          if (video) video.currentTime = next;
+
+          pendingSeekTargetRef.current = null;
+        };
+
+        if (seekThrottleRef) {
+          throttledSeek(seekThrottleRef.current, commit, UI_DELAY_MS.seekThrottle);
+        } else {
+          commit();
+        }
       } else if (e.key.toLowerCase() === "n" && onNextEpisode) {
         e.preventDefault();
 

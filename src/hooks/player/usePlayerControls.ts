@@ -1,5 +1,7 @@
-import type { Dispatch } from "react";
+import type { Dispatch, MutableRefObject } from "react";
 import type { PlayerUiAction, PlayerUiState } from "@/hooks/player/playerReducer";
+import { UI_DELAY_MS } from "@/constants/timing";
+import { throttledSeek, type SeekThrottleState } from "@/utils/seekThrottle";
 
 export function createPlayerControls(
   videoRef: React.RefObject<HTMLVideoElement | null>,
@@ -8,6 +10,7 @@ export function createPlayerControls(
   dispatch: Dispatch<PlayerUiAction>,
   toggleFullscreen: () => void,
   onSeekCommit?: (currentSec: number, durationSec: number) => void,
+  seekThrottleRef?: MutableRefObject<SeekThrottleState>,
 ) {
   const togglePiP = async () => {
     const v = videoRef.current;
@@ -29,6 +32,18 @@ export function createPlayerControls(
     }
   };
 
+  const commitSeek = (next: number) => {
+    const v = videoRef.current;
+
+    if (!v) return;
+
+    v.currentTime = next;
+
+    if (v.duration && Number.isFinite(v.duration)) {
+      onSeekCommit?.(next, v.duration);
+    }
+  };
+
   const seek = (e: React.ChangeEvent<HTMLInputElement>) => {
     const v = videoRef.current;
 
@@ -36,13 +51,15 @@ export function createPlayerControls(
 
     const next = Number(e.target.value);
 
-    v.currentTime = next;
-
     dispatch({ type: "setProgress", progress: next });
 
-    if (v.duration && Number.isFinite(v.duration)) {
-      onSeekCommit?.(next, v.duration);
+    if (!seekThrottleRef) {
+      commitSeek(next);
+
+      return;
     }
+
+    throttledSeek(seekThrottleRef.current, () => commitSeek(next), UI_DELAY_MS.seekThrottle);
   };
 
   const setSpeedVal = (s: number) => {
