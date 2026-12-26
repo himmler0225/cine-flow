@@ -29,6 +29,7 @@ export const UI_DELAY_MS = {
   playerControlsHide: 3000,
   doubleTap: 280,
   seekFlash: 650,
+  seekThrottle: 200,
 } as const;
 
 /** Step for the ±10s buttons, double-tap and ←/→ keys. */

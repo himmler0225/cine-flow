@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { PlayerUiAction } from "@/hooks/player/playerReducer";
 import type { WebkitPresentationVideo } from "@/hooks/player/usePlayerControls";
-import { PLAYER_SEEK_STEP_SEC } from "@/constants/timing";
+import { PLAYER_SEEK_STEP_SEC, UI_DELAY_MS } from "@/constants/timing";
+import { createSeekThrottleState, throttledSeek } from "@/utils/seekThrottle";
 
 type LockableOrientation = ScreenOrientation & {
   lock?: (orientation: string) => Promise<void>;
@@ -26,6 +27,10 @@ export function usePlayerKeyboard(
   const [pseudoFullscreen, setPseudoFullscreen] = useState(false);
 
   const pseudoRef = useRef(false);
+
+  const seekThrottleRef = useRef(createSeekThrottleState());
+
+  const pendingSeekTargetRef = useRef<number | null>(null);
 
   const setPseudo = (on: boolean) => {
     pseudoRef.current = on;
@@ -140,14 +145,33 @@ export function usePlayerKeyboard(
         e.preventDefault();
 
         toggleFullscreen();
-      } else if (e.key === "ArrowRight") {
+      } else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
         e.preventDefault();
 
-        v.currentTime = Math.min(v.duration || Infinity, v.currentTime + PLAYER_SEEK_STEP_SEC);
-      } else if (e.key === "ArrowLeft") {
-        e.preventDefault();
+        // Key repeat while held can fire this dozens of times a second; committing every
+        // one to currentTime made HLS.js flush and reload fragments mid-seek, which is
+        // what caused the stutter. Accumulate the target and commit at most once per
+        // UI_DELAY_MS.seekThrottle, with a trailing commit so release lands exactly.
+        const base = pendingSeekTargetRef.current ?? v.currentTime;
 
-        v.currentTime = Math.max(0, v.currentTime - PLAYER_SEEK_STEP_SEC);
+        const next =
+          e.key === "ArrowRight"
+            ? Math.min(v.duration || Infinity, base + PLAYER_SEEK_STEP_SEC)
+            : Math.max(0, base - PLAYER_SEEK_STEP_SEC);
+
+        pendingSeekTargetRef.current = next;
+
+        throttledSeek(
+          seekThrottleRef.current,
+          () => {
+            const video = videoRef.current;
+
+            if (video) video.currentTime = next;
+
+            pendingSeekTargetRef.current = null;
+          },
+          UI_DELAY_MS.seekThrottle,
+        );
       } else if (e.key.toLowerCase() === "n" && onNextEpisode) {
         e.preventDefault();
 
